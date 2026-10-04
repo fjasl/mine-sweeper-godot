@@ -146,27 +146,29 @@ func _on_game_state_changed(_from: BaseState, to: BaseState) -> void:
 	# 和上面那条一样，部件之间的接线留在装配处，状态不需要知道背景的存在
 	sky.set_phase(_sm.get_current_state_name())
 
-## 画布侧交互的统一门控(唯一入口)。
+## 画布侧交互的统一门控(**唯一入口**)。
 ##
-## 原则：**有 UI 覆盖时，画布侧冻结；指针本身保持自由**(否则点不到 UI)。
-## 覆盖来源只有两个"真的有东西盖在屏幕上"的阶段：
-##   - 设置抽屉开着(_menu_open)
-##   - 对局处于结算阶段(won / lost，结算弹窗在上面)
+## 原则：**有 UI 覆盖时，画布侧冻结；指针本身保持自由**(否则触屏点不到抽屉里的按钮)。
+## 覆盖物有两个来源，**缺一不可**：
+##   - 设置抽屉开着 —— main 自己的布尔(_menu_open)。它**不等于**"状态是 paused"：
+##     ready 阶段也能拉开抽屉，那时状态还是 ready，但覆盖物确实在
+##   - 当前阶段自带覆盖物(结算弹窗 / 抽屉停表) —— 由阶段机回答，见
+##     GameStateMachine.current_state_has_overlay()。**本函数的判据里不再出现状态名**
+##     (main 别处仍有状态名，那些是"驱动迁移"用的，性质不同)
 ##
-## **ready 阶段刻意不冻结**：它是"待首击"，屏幕上没有任何覆盖物，而且进入
-## playing 的唯一途径就是棋盘收到一次点击 —— 把 ready 也冻上会形成死锁
-## (冻结输入 → 点不到棋盘 → 永远进不了 playing)。
+## **ready 阶段刻意不冻结**，理由写在阶段机那张表那里。
 ##
-## 冻结的东西：棋盘输入、相机缩放/平移、黄框跟随。
+## 冻结的东西：棋盘输入、相机缩放/平移、黄框跟随、触摸层的双指平移与捏合。
+## **指针本身不在冻结之列** —— 触屏上还要用它去点抽屉里的按钮与滑条。
 ## **计时不在其中**：停表/续表是一次阶段迁移(playing <-> paused，见 _sync_pause_state)，
 ## 归阶段机管 —— 计时器不持有"被挂起"标志，这里也不碰它。
 func _apply_canvas_interaction() -> void:
-	var state := _sm.get_current_state_name()
-	# paused 也算"有覆盖物"：那正是抽屉开着时阶段机所处的状态
-	var overlay := _menu_open or state == &"paused" or state == &"won" or state == &"lost"
+	# 判据的两个出处：抽屉是 main 的知识，阶段覆盖物是阶段机的知识
+	var overlay := _menu_open or _sm.current_state_has_overlay()
 	board.set_process_unhandled_input(not overlay)
 	board.pause_tracking(overlay)
 	cam.set_input_enabled(not overlay)
+	touch.set_input_enabled(not overlay)
 
 # ---- 菜单(设置面板)：一个布尔记录"是否开着"，是输入门控的唯一真相 ----
 

@@ -73,6 +73,13 @@ var pointer_pos := Vector2.ZERO
 
 var _enabled := false                 ## 本次运行的平台判定结果
 var _ready_ok := false
+## 覆盖门控：菜单 / 结算弹窗盖着时为 false，**画布侧的平移与捏合停手**。
+## 与上面的 _enabled 是两件事，别混：
+##   _enabled       平台门控 —— 桌面端整个触摸层不存在，连指针都不接管
+##   _input_enabled 覆盖门控 —— 触摸层照常跑、**指针照常自由**(否则触屏点不到抽屉里的
+##                  按钮与滑条)，只有"会动到相机"的那两条(双指平移、捏合缩放)停下来
+## 由 main 的 _apply_canvas_interaction() 统一设置，和 cam.set_input_enabled() 同一套意图
+var _input_enabled := true
 var _pending_move := Vector2.ZERO     ## 本帧累计的手指位移(在 _process 里统一应用)
 var _last_tap_ms := -999999
 var _raw_owned := false               ## 本次触摸的按键已由"双击按住"那一支负责
@@ -302,6 +309,15 @@ func nudge_pointer(delta: Vector2) -> void:
 func is_tracking_pointer() -> bool:
 	return _enabled and _ready_ok
 
+## 覆盖门控的总开关。main 是唯一知道"屏幕上有没有 UI 盖着"的地方，所以由它传值 ——
+## 与 GameCamera.set_input_enabled / Board.pause_tracking 同一套写法：传值、不发通知，
+## 组件自己不持有那个布尔。
+##
+## **只挡会动相机的那两条**(双指平移、捏合缩放)：指针移动、轻点、双击按住拖动全部照旧，
+## 否则抽屉里的按钮和滑条在触屏上就没法操作了。
+func set_input_enabled(active: bool) -> void:
+	_input_enabled = active
+
 ## 屏幕(视口)坐标 → 世界坐标(显式、单一出处)。
 ## 合成事件按**屏幕坐标**发送，谁需要世界坐标谁调这个函数 —— 这样就不必去猜
 ## 引擎对合成事件到底做了哪一层视图变换。
@@ -311,6 +327,8 @@ func to_world(screen_pos: Vector2) -> Vector2:
 # ---- 双指拖动 = 平移（等价按住鼠标中键拖动） ----
 
 func _pan_camera(delta: Vector2) -> void:
+	if not _input_enabled:
+		return                          # 菜单/结算弹窗盖着：平移停手(指针不受影响)
 	if cam == null:
 		return
 	# **以相机自己的状态为准**，不看本地那份副本：
@@ -351,6 +369,12 @@ func _on_pinch_changed(factor: float, center: Vector2) -> void:
 	if absf(step - 1.0) < dead:
 		return
 	_last_pinch = factor
+	# 菜单/结算弹窗盖着：**只记账、不动相机**。刻意放在这里而不是函数开头 ——
+	# 开头就 return 的话 _last_pinch 会停在旧值，等抽屉关掉时会把中途累积的
+	# 全部比例一次性砸进 zoom_by()，画面会明显跳一下。
+	# (zoom 有 clamp 到 [0.5, 5] 兜底，不会炸，但那一跳看得见)
+	if not _input_enabled:
+		return
 	# **缩放锚点 = 虚拟光标的位置，不是两指中心。**
 	# 触控板模型下光标是唯一的指针，一切都锚在它身上 —— 滚轮/右摇杆那条路
 	# (cam._zoom_at_anchor)也是这个语义，捏合没理由不一样。

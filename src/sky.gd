@@ -15,8 +15,8 @@ class_name NightSky
 ## 和原来一样，只被**喂值**(set_progress / set_phase)，自己不去问阶段机或棋盘。
 ## 性能：**没有流星在飞时 _process 是关的**(靠 Timer 排下一颗)，所以空闲帧零开销。
 
-@export var sky_deep := Color(0.016, 0.020, 0.035)      # 进度 0 的夜空
-@export var sky_lit := Color(0.043, 0.055, 0.098)       # 进度 1 的夜空(略亮略蓝)
+@export var sky_deep := Color(0.0, 0.0, 0.0, 1.0)      # 进度 0 的夜空 改纯黑
+@export var sky_lit := Color(0.0, 0.0, 0.0, 1.0)       # 进度 1 的夜空(略亮略蓝) 改纯黑
 @export var meteor_color := Color(0.82, 0.88, 1.0)
 @export var interval_far := 4.2                          # 多久来一颗(秒，进度 0)
 @export var interval_near := 0.55                        # 多久来一颗(秒，进度 1)

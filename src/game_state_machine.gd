@@ -36,6 +36,23 @@ func _ready() -> void:
 	add_state(&"won", WonState.new())
 	add_state(&"lost", LostState.new())
 
+## 哪些阶段画面上有覆盖物(抽屉停表 / 结算弹窗)。
+## **这个判据住在这里**：main 的画布门控只问一句 current_state_has_overlay()，
+## 不必知道有哪些阶段、也不必知道阶段名 —— 以后加新阶段时在这里表个态就行。
+##
+## 注意 ready 不在表里，而且不只是"它没有覆盖物"那么简单：它**刻意不能冻** ——
+## 进入 playing 的唯一途径就是棋盘收到一次点击，把 ready 也冻上会形成死锁
+## (冻结输入 → 点不到棋盘 → 永远进不了 playing)。
+const OVERLAY_STATES := [&"paused", &"won", &"lost"]
+
+## 当前阶段画面上有没有覆盖物。
+## 分工：门控在 main，判据在这里 —— "哪个阶段盖着东西"是阶段自己的知识，
+## "盖着东西要冻哪些部件"是装配处(main)的事。
+## 注意抽屉盖着**并不等于**状态是 paused：ready 阶段也能拉开抽屉，那时状态还是 ready
+## 但覆盖物确实在，所以 main 那边是 `_menu_open or 本方法`，两个来源缺一不可。
+func current_state_has_overlay() -> bool:
+	return OVERLAY_STATES.has(get_current_state_name())
+
 ## 待首击：棋盘已铺好，计时未开始
 class ReadyState extends BaseState:
 	func _enter(_msg: Dictionary = {}) -> void:
